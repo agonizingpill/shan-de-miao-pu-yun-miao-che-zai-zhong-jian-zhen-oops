@@ -5,8 +5,9 @@ from core.audit import record
 from core.db import transaction
 from core.records import scan
 from domain import haul_dispatches_service as service
+from domain import haul_suspensions_service as suspensions
 from domain.haul_dispatches_model import haul_dispatches
-from domain.haul_dispatches_schemas import PlanDispatch, SignReceipt
+from domain.haul_dispatches_schemas import PlanDispatch, ResumeDispatch, SignReceipt
 
 router = APIRouter()
 
@@ -14,6 +15,12 @@ router = APIRouter()
 def list_haul_dispatches(user=Depends(actor)):
     with transaction() as conn:
         return scan(conn, haul_dispatches)
+
+
+@router.get('/haul_dispatches/suspensions')
+def haul_suspensions(user=Depends(actor)):
+    with transaction() as conn:
+        return suspensions.suspension_overview(conn)
 
 
 @router.post('/haul_dispatches/plan-dispatch')
@@ -31,4 +38,13 @@ def sign_receipt(data: SignReceipt, user=Depends(actor)):
     with transaction() as conn:
         output = service.sign_receipt(conn, user, data)
         record(conn, user, 'haul_dispatches.sign_receipt')
+        return output
+
+
+@router.post('/haul_dispatches/resume-dispatch')
+def resume_dispatch(data: ResumeDispatch, user=Depends(actor)):
+    allow(user, ('reviewer',))
+    with transaction() as conn:
+        output = suspensions.resume(conn, user, data)
+        record(conn, user, 'haul_dispatches.resume_dispatch')
         return output

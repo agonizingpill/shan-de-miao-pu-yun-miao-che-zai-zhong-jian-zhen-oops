@@ -9,6 +9,7 @@ export function workspace(root, role, page) {
     try {
       const rows = await request(page.path);
       panel.replaceChildren(el('h2',{},page.caption),dataView(rows, page.columns,page.view));
+      if (page.afterRefresh) await page.afterRefresh();
     } catch (error) { panel.replaceChildren(status(error.message,'error')); }
   };
   const actions = page.actions.filter(x => x.roles.includes(role));

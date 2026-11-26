@@ -10,7 +10,7 @@
 - 苗盘检尺 `plant_trays`，字段为 `rack_type`（适配架型）、`plants`（苗圃批名）、`trays`（盘数）、`tare_kg`（单盘皮重 kg）、`stock_kg`（单盘净重 kg）、`gross_kg`（总毛重 kg）、`stage`（备车状态）。模型约束位于 `backend/domain/plant_trays_model.py`，规则位于 `plant_trays_service.py`。
 - 路段与振动簿 `road_observations`，字段为 `route`（场内路线）、`rack_type`（观测架型）、`load_kg`（实测载重 kg）、`rms`（台架 RMS 指标）、`sensor_ref`（试车记录号）、`verified`（数据复核）。模型约束位于 `backend/domain/road_observations_model.py`，规则位于 `road_observations_service.py`。
 - 稳健载重建议 `load_advisories`，字段为 `truck`（参照车架）、`route`（场内路线）、`cycle`（适用班次）、`rms_goal`（合作社试车指标）、`ceiling_kg`（建议装载上限 kg）、`slope`（Theil–Sen 载重斜率）、`validation_mae`（末段验证 MAE）、`exclusion_count`（异动残差数）、`evidence_span`（训练重量区间 kg）、`token`（计算凭证）。模型约束位于 `backend/domain/load_advisories_model.py`，规则位于 `load_advisories_service.py`。
-- 派车与卸苗回单 `haul_dispatches`，字段为 `truck`（车架）、`advisory`（签认建议）、`lot`（苗盘批号）、`strap_snapshot`（派车时固定带凭证）、`stage`（作业状态）、`receipt`（对方签收号）。模型约束位于 `backend/domain/haul_dispatches_model.py`，规则位于 `haul_dispatches_service.py`。
+- 派车与卸苗回单 `haul_dispatches`，字段为 `truck`（车架）、`advisory`（签认建议）、`lot`（苗盘批号）、`route`（路线）、`rack_type`（架型）、`trip_seq`（同路线同架型出车趟次）、`strap_snapshot`（派车时固定带凭证）、`predicted_rms`（签认模型按苗盘毛重预测的振动 RMS）、`measured_rms`（卸苗回单实测振动 RMS）、`stage`（作业状态）、`receipt`（对方签收号）。停派台账 `haul_suspensions` 按 `route`+`rack_type` 记录停派状态、触发停派的三张单号与复测凭证。模型约束位于 `backend/domain/haul_dispatches_model.py`，规则位于 `haul_dispatches_service.py` 与 `haul_suspensions_service.py`。
 
 团队为模拟的12 人运输班，按车架和路线安排出圃苗盘。
 
@@ -56,7 +56,11 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 苗盘检尺 | `/plant_trays` /plant_trays/measure-trays | `frontend/src/pages/plant_trays.js` |
 | 路段与振动簿 | `/road_observations` /road_observations/record-run，/road_observations/verify-run | `frontend/src/pages/road_observations.js` |
 | 稳健载重建议 | `/load_advisories` /load_advisories/fit-load，/load_advisories/confirm-load | `frontend/src/pages/load_advisories.js` |
-| 派车与卸苗回单 | `/haul_dispatches` /haul_dispatches/plan-dispatch，/haul_dispatches/sign-receipt | `frontend/src/pages/haul_dispatches.js` |
+| 派车与卸苗回单 | `/haul_dispatches` /haul_dispatches/plan-dispatch，/haul_dispatches/sign-receipt，/haul_dispatches/resume-dispatch，/haul_dispatches/suspensions | `frontend/src/pages/haul_dispatches.js` |
+
+### 雨后振动停派规则
+
+派车单按签认模型（Theil–Sen 截距 + 斜率 × 苗盘毛重）写入预测振动，卸苗回单填实测振动。同路线同架型按出车趟次排序：实测高出预测至少 0.15 RMS 的趟次连续达到三趟即停派；任一趟缺预测或实测（含未回签）即断开连续计数。迟到回单按原趟次位置补判。停派生效后该组发不出新派车单，已出车的回签仍可提交；停派期间到达的迟到回单只补实测、不改停派结论。复核员凭 `RETEST-` 复测合格凭证恢复派车，恢复后重新计趟。派车页面可查询触发停派的三张单（`/haul_dispatches/suspensions`）。
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 TheilSenRegressor。真实算法为 scikit-learn 的 TheilSenRegressor，固定随机种子 1086，按排序后每四条留出一条。载重建议仅在已观测训练范围和内部装备基准内插，偏差超稳健残差阈值仅提示核对。
 

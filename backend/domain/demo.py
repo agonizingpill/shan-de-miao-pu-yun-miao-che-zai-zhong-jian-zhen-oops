@@ -303,11 +303,13 @@ FIXTURES = [
   'verified': True}]),
     (load_advisories, [{
         'code':'AD-PREV', 'truck':'TRUCK-27', 'route':'WEST-GRAVEL', 'cycle':'AM-01',
-        'rms_goal':1.36, 'ceiling_kg':206.3, 'slope':.0046, 'validation_mae':.02,
+        'rms_goal':1.36, 'ceiling_kg':206.3, 'slope':.0046, 'intercept':.39, 'validation_mae':.02,
         'exclusion_count':0, 'evidence_span':'77.0–257.0', 'token':'archive-calibration-1086',
     }]),
     (haul_dispatches, [{
         'code':'RUN-PREV', 'truck':'TRUCK-27', 'advisory':'AD-PREV', 'lot':'LOT-06',
-        'strap_snapshot':'STRAP-027-AM', 'stage':'卸苗回签', 'receipt':'UNLOAD-017',
+        'route':'WEST-GRAVEL', 'rack_type':'双列苗框', 'trip_seq':1,
+        'strap_snapshot':'STRAP-027-AM', 'predicted_rms':1.1306, 'measured_rms':1.18,
+        'stage':'卸苗回签', 'receipt':'UNLOAD-017',
     }]),
 ]
